@@ -123,26 +123,26 @@ class StrategyEngine:
             high = bar["high"]
             low = bar["low"]
             if signal.direction == "long":
-                if low <= signal.stop:
+                if low <= signal.stop or low <= signal.stop:
                     exit_price = signal.stop
                     pnl = (exit_price - signal.entry) * lot_size
                     exit_time = bar["time"]
                     hit = True
                     break
-                if high >= signal.target:
+                if high >= signal.target or high >= signal.target:
                     exit_price = signal.target
                     pnl = (exit_price - signal.entry) * lot_size
                     exit_time = bar["time"]
                     hit = True
                     break
             else:
-                if high >= signal.stop:
+                if high >= signal.stop or high >= signal.stop:
                     exit_price = signal.stop
                     pnl = (signal.entry - exit_price) * lot_size
                     exit_time = bar["time"]
                     hit = True
                     break
-                if low <= signal.target:
+                if low <= signal.target or low <= signal.target:
                     exit_price = signal.target
                     pnl = (signal.entry - exit_price) * lot_size
                     exit_time = bar["time"]

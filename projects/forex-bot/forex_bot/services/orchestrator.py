@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 from dataclasses import dataclass
-from datetime import datetime, timedelta, timezone
+from datetime import datetime, timedelta
 from typing import Dict, List, Optional
 
 from .execution import ExecutionGateway, OrderRequest, OrderResult
@@ -27,13 +27,13 @@ class TradeCycleManager:
     def __init__(self, duration: timedelta, max_trades_per_strategy: int) -> None:
         self.duration = duration
         self.max_trades = max_trades_per_strategy
-        self._cycle_start = datetime.now(timezone.utc).replace(tzinfo=None)
+        self._cycle_start = datetime.utcnow()
         self._cycle_id = self._cycle_start.isoformat()
         self._counts: Dict[str, int] = {}
 
     def reset_if_needed(self) -> None:
-        if datetime.now(timezone.utc).replace(tzinfo=None) - self._cycle_start >= self.duration:
-            self._cycle_start = datetime.now(timezone.utc).replace(tzinfo=None)
+        if datetime.utcnow() - self._cycle_start >= self.duration:
+            self._cycle_start = datetime.utcnow()
             self._cycle_id = self._cycle_start.isoformat()
             self._counts.clear()
 
@@ -58,20 +58,15 @@ class EquityGuard:
         self.hard_dd = hard_dd
         self.current_equity = initial_balance
         self.halted = False
-        self.risk_scale: float = 1.0
 
     def update(self, pnl: float) -> None:
         self.current_equity += pnl
         drawdown = 1 - (self.current_equity / self.start_equity)
         if drawdown >= self.hard_dd:
             self.halted = True
-            self.risk_scale = 0.0
         elif drawdown >= self.soft_dd:
-            # Scale risk down linearly from 100% at soft_dd to 25% at hard_dd
-            progress = (drawdown - self.soft_dd) / (self.hard_dd - self.soft_dd)
-            self.risk_scale = max(0.25, 1.0 - progress * 0.75)
-        else:
-            self.risk_scale = 1.0
+            # In production we would scale risk here; scaffold for now
+            pass
 
     def allow_trade(self) -> bool:
         return not self.halted

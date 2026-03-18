@@ -13,7 +13,7 @@ NOTE: This is a scaffold. Actual networking/streaming hooks will be implemented 
 from __future__ import annotations
 
 from dataclasses import dataclass
-from datetime import datetime, timezone
+from datetime import datetime
 from typing import Optional
 
 import os
@@ -66,7 +66,8 @@ class DataCollector:
         if not prices:
             self.ig_status = {"ok": False, "message": self.ig_client.last_error or "IG price unavailable"}
             return None
-        quote = Quote(symbol=symbol, bid=prices["bid"], ask=prices["ask"], time=prices["time"], source="ig")
+        tick = prices[0]
+        quote = Quote(symbol=symbol, bid=tick["bid"], ask=tick["ask"], time=tick["time"], source="ig")
         self.ig_status = {"ok": True, "message": f"Last IG quote {quote.time:%Y-%m-%d %H:%M:%S}"}
         return quote
 
@@ -89,7 +90,7 @@ class DataCollector:
         except (KeyError, ValueError, TypeError):
             return None
         timestamp = payload.get("6. Last Refreshed")
-        time = datetime.fromisoformat(timestamp) if timestamp else datetime.now(timezone.utc).replace(tzinfo=None)
+        time = datetime.fromisoformat(timestamp) if timestamp else datetime.utcnow()
         return Quote(symbol=symbol, bid=bid, ask=bid, time=time, source="alpha_vantage")
 
     def fetch_yahoo_snapshot(self, ticker: str) -> Optional[Quote]:
@@ -101,7 +102,7 @@ class DataCollector:
             data = resp.json()["quoteResponse"]["result"][0]
             bid = float(data.get("bid", data.get("regularMarketPrice")))
             ask = float(data.get("ask", data.get("regularMarketPrice")))
-            time = datetime.fromtimestamp(data.get("regularMarketTime", datetime.now(timezone.utc).replace(tzinfo=None).timestamp()))
+            time = datetime.fromtimestamp(data.get("regularMarketTime", datetime.utcnow().timestamp()))
         except (KeyError, IndexError, TypeError, ValueError):
             return None
         return Quote(symbol=ticker, bid=bid, ask=ask, time=time, source="yahoo")

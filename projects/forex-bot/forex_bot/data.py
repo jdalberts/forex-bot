@@ -2,7 +2,7 @@ from __future__ import annotations
 
 import os
 from dataclasses import dataclass
-from datetime import datetime, timedelta, timezone
+from datetime import datetime, timedelta
 from typing import Dict, Optional
 
 import pandas as pd
@@ -118,6 +118,6 @@ class AlphaVantageClient:
         except (TypeError, ValueError):
             return None
         timestamp = payload.get('6. Last Refreshed')
-        time = datetime.fromisoformat(timestamp) if timestamp else datetime.now(timezone.utc).replace(tzinfo=None)
+        time = datetime.fromisoformat(timestamp) if timestamp else datetime.utcnow()
         return Quote(bid=bid, ask=bid, time=time)
 

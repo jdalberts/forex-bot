@@ -8,7 +8,7 @@ are available, the REST/websocket calls can be wired in.
 from __future__ import annotations
 
 from dataclasses import dataclass, asdict
-from datetime import datetime, timezone
+from datetime import datetime
 from typing import Optional
 
 import json
@@ -57,7 +57,7 @@ class ExecutionGateway:
     def _submit_ig(self, order: OrderRequest) -> OrderResult:
         epic = config.IG_EPICS.get(order.symbol)
         if not epic:
-            result = OrderResult(order, None, status="error", timestamp=datetime.now(timezone.utc).replace(tzinfo=None), message="No IG epic mapping")
+            result = OrderResult(order, None, status="error", timestamp=datetime.utcnow(), message="No IG epic mapping")
             self._record(result)
             return result
         payload = {
@@ -84,24 +84,24 @@ class ExecutionGateway:
             else:
                 status = "error"
                 message = "IG order failed"
-        result = OrderResult(order, broker_id=broker_id, status=status, timestamp=datetime.now(timezone.utc).replace(tzinfo=None), message=message)
+        result = OrderResult(order, broker_id=broker_id, status=status, timestamp=datetime.utcnow(), message=message)
         self._record(result)
         return result
 
     def submit_order(self, order: OrderRequest) -> OrderResult:
         """Submit an order to the broker (prefers FXCM, then IG)."""
         if self.fxcm_token:
-            result = OrderResult(order, None, status="queued", timestamp=datetime.now(timezone.utc).replace(tzinfo=None), message="FXCM integration pending")
+            result = OrderResult(order, None, status="queued", timestamp=datetime.utcnow(), message="FXCM integration pending")
             self._record(result)
             return result
         if self.ig_key:
             return self._submit_ig(order)
-        result = OrderResult(order, None, status="rejected", timestamp=datetime.now(timezone.utc).replace(tzinfo=None), message="No broker credentials")
+        result = OrderResult(order, None, status="rejected", timestamp=datetime.utcnow(), message="No broker credentials")
         self._record(result)
         return result
 
     def cancel_order(self, broker_id: str) -> OrderResult:
-        result = OrderResult(OrderRequest("", "", 0, 0, 0, 0, "", ""), broker_id=broker_id, status="cancelled", timestamp=datetime.now(timezone.utc).replace(tzinfo=None))
+        result = OrderResult(OrderRequest("", "", 0, 0, 0, 0, "", ""), broker_id=broker_id, status="cancelled", timestamp=datetime.utcnow())
         self._record(result)
         return result
 

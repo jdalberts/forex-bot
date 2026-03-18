@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from datetime import datetime, timezone
+from datetime import datetime
 from typing import Optional
 
 import os
@@ -64,44 +64,33 @@ class IGRestClient:
         url = f"{self.base_url}{path}"
         headers = extra_headers or {}
         resp = self.session.request(method, url, headers=headers or None, timeout=10, **kwargs)
-        if resp.status_code == 401:
-            if not self.authenticate():
-                self.last_error = "Re-authentication failed"
-                return None
-            resp = self.session.request(method, url, headers=headers or None, timeout=10, **kwargs)
+        if resp.status_code == 401 and self.authenticate():
+            headers = extra_headers or {}
+        resp = self.session.request(method, url, headers=headers or None, timeout=10, **kwargs)
         if not resp.ok:
-            self.last_error = f"HTTP {resp.status_code}: {resp.text[:300]}"
             return None
         return resp
 
     def get_price(self, epic: str) -> Optional[dict]:
-        """Fetch current market snapshot (bid/offer) for the given epic."""
-        resp = self._request("GET", f"/markets/{epic}")
+        resp = self._request("GET", f"/prices/{epic}", params={"resolution": "MINUTE", "max": 1})
         if resp is None:
             return None
-        data = resp.json()
-        snapshot = data.get("snapshot", {})
-        bid = snapshot.get("bid")
-        offer = snapshot.get("offer")
-        # IG returns updateTimeUTC as a time-only string e.g. "12:30:00"
-        update_time_utc = snapshot.get("updateTimeUTC") or snapshot.get("updateTime")
-        try:
-            if update_time_utc and len(update_time_utc) > 8:
-                ts = datetime.fromisoformat(update_time_utc.replace("Z", "+00:00"))
-            else:
-                ts = datetime.now(timezone.utc).replace(tzinfo=None)
-        except ValueError:
-            ts = datetime.now(timezone.utc).replace(tzinfo=None)
-        if bid is None:
-            self.last_error = (
-                f"No bid in snapshot for {epic}. "
-                f"Market status: {snapshot.get('marketStatus', 'unknown')}. "
-                f"Raw: {str(snapshot)[:200]}"
-            )
+        data = resp.json().get("prices", [])
+        if not data:
             return None
-        if offer is None:
-            offer = bid
-        return {"bid": float(bid), "ask": float(offer), "time": ts}
+        tick = data[0]
+        bid = tick.get("bid")
+        ask = tick.get("ask")
+        update_time = tick.get("snapshotTimeUTC") or tick.get("snapshotTime")
+        try:
+            ts = datetime.fromisoformat(update_time.replace("Z", "+00:00")) if update_time else datetime.utcnow()
+        except ValueError:
+            ts = datetime.utcnow()
+        if bid is None:
+            return None
+        if ask is None:
+            ask = bid
+        return {"bid": float(bid), "ask": float(ask), "time": ts}
 
 
     def place_order(self, payload: dict) -> Optional[dict]:
