@@ -21,7 +21,7 @@ from forex_bot.services.orchestrator import (
     Signal,
     TradeCycleManager,
 )
-from datetime import datetime
+from datetime import datetime, timezone
 from pathlib import Path
 from forex_bot.features import regime_flags, resample_timeframes
 from forex_bot.strategies import BreakoutStrategy, MeanReversionStrategy, StrategyContext, SwingStrategy
@@ -194,7 +194,7 @@ with overview_tab:
             live_label = f"{quote.source.upper()}"
             if quote.source == 'ig':
                 quote_cache.append(quote)
-                latency = (datetime.utcnow() - quote.time).total_seconds()
+                latency = (datetime.now(timezone.utc).replace(tzinfo=None) - quote.time).total_seconds()
                 ig_diag_latest = {"symbol": sym, "time": quote.time, "latency": latency}
         col = cols[idx % 3]
         col.metric(label=f"{sym} price", value=price_value, delta=live_label)
@@ -228,7 +228,7 @@ with signals_tab:
     signal_cols = st.columns(3)
     for idx, sym in enumerate(symbols):
         df = data_map[sym]
-        higher = resample_timeframes(df, {"4h": "4H", "1d": "1D"})
+        higher = resample_timeframes(df, {"4h": "4h", "1d": "1d"})
         ctx = StrategyContext(symbol=sym, data=df, higher=higher, regime=df.iloc[-1]["regime"])
         signals = []
         for name, strat in strategies.items():
@@ -248,7 +248,7 @@ with signals_tab:
                     stop=sig.stop,
                     target=sig.target,
                     strategy=sig.strategy,
-                    timestamp=datetime.utcnow(),
+                    timestamp=datetime.now(timezone.utc).replace(tzinfo=None),
                 )
                 allowed = orchestrator.evaluate(preview)
                 status = '✅ within limits' if allowed else '⛔ blocked by risk layer'
@@ -262,7 +262,7 @@ with backtest_tab:
         all_trades: List[pd.DataFrame] = []
         for sym in symbols:
             df = data_map[sym]
-            higher = resample_timeframes(df, {"4h": "4H", "1d": "1D"})
+            higher = resample_timeframes(df, {"4h": "4h", "1d": "1d"})
             trades = engine.run_backtest(sym, df, higher, cycle_settings)
             if trades:
                 all_trades.append(pd.DataFrame([t.__dict__ for t in trades]))

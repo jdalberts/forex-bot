@@ -35,7 +35,7 @@ def vwap(df: pd.DataFrame, window: int = 20) -> pd.Series:
     volume = df.get("volume", pd.Series(1, index=df.index))
     cum_tp_vol = (typical_price * volume).rolling(window).sum()
     cum_vol = volume.rolling(window).sum().replace(0, np.nan)
-    return (cum_tp_vol / cum_vol).fillna(method="bfill")
+    return (cum_tp_vol / cum_vol).bfill()
 
 
 def regime_flags(df: pd.DataFrame, atr_period: int = 14) -> pd.DataFrame:
